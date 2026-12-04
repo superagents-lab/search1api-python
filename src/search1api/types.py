@@ -255,6 +255,26 @@ class ScreenshotViewport(TypedDict, total=False):
     device_scale_factor: float
 
 
+TweetBackground = Literal["none", "light", "dark", "sunset", "ocean", "forest", "candy"]
+
+
+class TweetCardOptions(TypedDict, total=False):
+    """Options for X (Twitter) post URLs, which are drawn as a post card."""
+
+    enabled: bool
+    """``False`` captures x.com in the browser instead of drawing a card."""
+    theme: Literal["light", "dark"]
+    """Card theme; defaults to ``color_scheme``."""
+    width: int
+    """Card width in CSS pixels, 300-1000 (default 550)."""
+    scale: int
+    """Pixel density, 1-3 (default 2)."""
+    background: TweetBackground
+    """Background around the card (default ``none``)."""
+    show_metrics: bool
+    """Show reply, repost, like and view counts (default ``True``)."""
+
+
 class ScreenshotResponseRequired(TypedDict):
     data: bytes
     content_type: str
@@ -349,3 +369,58 @@ class HealthResponseRequired(TypedDict):
 class HealthResponse(HealthResponseRequired, total=False):
     timestamp: str
     version: str
+
+
+class DatasetSource(TypedDict):
+    source: str
+    site: Optional[str]
+    url: str
+
+
+class DatasetFact(TypedDict):
+    id: str
+    fact: str
+    question: str
+    relevance: float
+    confidence: float
+    corroborated_by: int
+    contested: bool
+    conflicting_claims: List[str]
+    sources: List[DatasetSource]
+    attributes: Dict[str, Any]
+    updated_at: str
+
+
+class DatasetQueryResponseRequired(TypedDict):
+    dataset: str
+    query: str
+    found: bool
+    results: List[DatasetFact]
+
+
+class DatasetQueryResponse(DatasetQueryResponseRequired, total=False):
+    query_en: str
+    """English translation used for matching, for non-English queries."""
+
+
+class DatasetStats(TypedDict):
+    by_type: Dict[str, int]
+    by_source: Dict[str, int]
+    multi_source_facts: int
+    contested_facts: int
+
+
+class DatasetInfoRequired(TypedDict):
+    dataset: str
+    title: str
+    description: str
+    fact_count: int
+    updated_at: str
+
+
+class DatasetInfo(DatasetInfoRequired, total=False):
+    stats: DatasetStats
+
+
+class DatasetListResponse(TypedDict):
+    datasets: List[DatasetInfo]

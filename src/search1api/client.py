@@ -27,6 +27,8 @@ from .types import (
     CrawlRequest,
     CrawlResponse,
     CrawlType,
+    DatasetListResponse,
+    DatasetQueryResponse,
     DeepcrawlAcceptedResponse,
     DeepcrawlFormat,
     DeepcrawlStatusResponse,
@@ -51,6 +53,7 @@ from .types import (
     SitemapResponse,
     TimeRange,
     TrendingResponse,
+    TweetCardOptions,
     UsageResponse,
 )
 
@@ -174,6 +177,7 @@ def _screenshot_payload(
     omit_background: Optional[bool] = None,
     color_scheme: Optional[Literal["light", "dark"]] = None,
     animations: Optional[Literal["disabled", "allow"]] = None,
+    tweet: Optional[TweetCardOptions] = None,
 ) -> Dict[str, Any]:
     return _compact(
         {
@@ -190,6 +194,7 @@ def _screenshot_payload(
             "omit_background": omit_background,
             "color_scheme": color_scheme,
             "animations": animations,
+            "tweet": tweet,
         }
     )
 
@@ -419,6 +424,7 @@ class Search1API(_ClientConfig):
         omit_background: Optional[bool] = None,
         color_scheme: Optional[Literal["light", "dark"]] = None,
         animations: Optional[Literal["disabled", "allow"]] = None,
+        tweet: Optional[TweetCardOptions] = None,
     ) -> ScreenshotResponse:
         response = self._request(
             "POST",
@@ -438,6 +444,7 @@ class Search1API(_ClientConfig):
                 omit_background=omit_background,
                 color_scheme=color_scheme,
                 animations=animations,
+                tweet=tweet,
             ),
         )
         result: ScreenshotResponse = {
@@ -521,6 +528,29 @@ class Search1API(_ClientConfig):
                 retryable=False,
             ),
         )
+
+    def query_dataset(
+        self, dataset: str, query: str, *, max_results: Optional[int] = None
+    ) -> DatasetQueryResponse:
+        """Answer a question from a verified fact dataset, such as ``gta6``.
+
+        Costs 1 credit only when ``found`` is true; otherwise the results are
+        only the closest facts and the request is free.
+        """
+        return cast(
+            DatasetQueryResponse,
+            self._request_json(
+                "POST",
+                "/dataset",
+                json=_compact(
+                    {"dataset": dataset, "query": query, "max_results": max_results}
+                ),
+            ),
+        )
+
+    def list_datasets(self) -> DatasetListResponse:
+        """List the verified datasets and what they cover. Free."""
+        return cast(DatasetListResponse, self._request_json("GET", "/dataset"))
 
     def get_deepcrawl_status(self, task_id: str) -> DeepcrawlStatusResponse:
         return cast(
@@ -847,6 +877,7 @@ class AsyncSearch1API(_ClientConfig):
         omit_background: Optional[bool] = None,
         color_scheme: Optional[Literal["light", "dark"]] = None,
         animations: Optional[Literal["disabled", "allow"]] = None,
+        tweet: Optional[TweetCardOptions] = None,
     ) -> ScreenshotResponse:
         response = await self._request(
             "POST",
@@ -866,6 +897,7 @@ class AsyncSearch1API(_ClientConfig):
                 omit_background=omit_background,
                 color_scheme=color_scheme,
                 animations=animations,
+                tweet=tweet,
             ),
         )
         result: ScreenshotResponse = {
@@ -951,6 +983,29 @@ class AsyncSearch1API(_ClientConfig):
                 retryable=False,
             ),
         )
+
+    async def query_dataset(
+        self, dataset: str, query: str, *, max_results: Optional[int] = None
+    ) -> DatasetQueryResponse:
+        """Answer a question from a verified fact dataset, such as ``gta6``.
+
+        Costs 1 credit only when ``found`` is true; otherwise the results are
+        only the closest facts and the request is free.
+        """
+        return cast(
+            DatasetQueryResponse,
+            await self._request_json(
+                "POST",
+                "/dataset",
+                json=_compact(
+                    {"dataset": dataset, "query": query, "max_results": max_results}
+                ),
+            ),
+        )
+
+    async def list_datasets(self) -> DatasetListResponse:
+        """List the verified datasets and what they cover. Free."""
+        return cast(DatasetListResponse, await self._request_json("GET", "/dataset"))
 
     async def get_deepcrawl_status(self, task_id: str) -> DeepcrawlStatusResponse:
         return cast(
