@@ -147,6 +147,43 @@ Path("screenshot.png").write_bytes(screenshot["data"])
 print(screenshot["content_type"], screenshot.get("request_id"))
 ```
 
+An X (Twitter) post link (`x.com` or `twitter.com` `/status/`) is drawn as a
+post card with the author, text, photos or video poster, quoted post and
+counts, instead of a browser capture. `tweet` styles the card:
+
+```python
+card = client.screenshot(
+    "https://x.com/jack/status/20",
+    color_scheme="dark",
+    tweet={"background": "ocean", "show_metrics": False},
+)
+```
+
+`tweet` takes `theme`, `width` (300-1000), `scale` (1-3), `background`
+(`none`, `light`, `dark`, `sunset`, `ocean`, `forest`, `candy`) and
+`show_metrics`; `enabled: False` captures x.com in the browser instead. Each
+screenshot costs 2 credits.
+
+## Datasets
+
+`query_dataset` answers a question from a verified fact dataset instead of the
+open web. Each fact comes with its confidence, how many independent sources
+state it, whether sources disagree, and source links:
+
+```python
+answer = client.query_dataset(
+    "gta6", "how do I lose a wanted level fast", max_results=3
+)
+
+if answer["found"]:
+    for fact in answer["results"]:
+        print(fact["fact"], fact["confidence"], fact["sources"][0]["url"])
+```
+
+When `found` is false the results are only the closest facts and the request is
+free; otherwise it costs 1 credit. `list_datasets()` lists the datasets and what
+they cover, free.
+
 ## Extract
 
 `extract` pulls structured fields out of one page. Both `prompt` and

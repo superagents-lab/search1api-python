@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 - 2026-12-04
+
+`screenshot()` on `Search1API` and `AsyncSearch1API` takes a `tweet` keyword argument (`TweetCardOptions`: `enabled`, `theme`, `width` 300-1000, `scale` 1-3, `background`, `show_metrics`). An X post link (`x.com` or `twitter.com` `/status/`) is drawn as a post card instead of a browser capture; `tweet` styles it, and `enabled: False` keeps the browser capture. Adds `query_dataset(dataset, query, max_results=...)` for `POST /dataset` (facts from a verified dataset with confidence, corroboration, conflicts and sources; 1 credit, free when nothing is found) and `list_datasets()` for `GET /dataset` (free). The bundled OpenAPI snapshot is re-synced with the live contract.
+
 ## 0.7.0 - 2026-11-09
 
 Breaking: `extract()` on `Search1API` and `AsyncSearch1API` requires the keyword arguments `prompt` and `response_format`, matching the API. `response_format` is typed as `ExtractResponseFormat` (in `search1api.types`): `{"type": "json_schema", "json_schema": <your JSON Schema>}`. The API never accepted a request without them; it now rejects one with `422` and an `errors` array instead of `400`, which the client raises as `UnprocessableEntityError`. The bundled OpenAPI snapshot records the required fields, the request example and `TARGET_BAD_REQUEST` in `failureCategory`.

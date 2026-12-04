@@ -157,6 +157,62 @@ def test_screenshot_returns_bytes_and_response_metadata():
     http_client.close()
 
 
+def test_screenshot_sends_x_post_card_options():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(
+            200,
+            content=b"\x89PNG",
+            headers={"Content-Type": "image/png"},
+            request=request,
+        )
+
+    http_client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = Search1API("test-key", client=http_client)
+
+    client.screenshot(
+        "https://x.com/jack/status/20",
+        color_scheme="dark",
+        tweet={"background": "ocean", "show_metrics": False, "scale": 1},
+    )
+
+    assert json.loads(seen[0].content) == {
+        "url": "https://x.com/jack/status/20",
+        "color_scheme": "dark",
+        "tweet": {"background": "ocean", "show_metrics": False, "scale": 1},
+    }
+    http_client.close()
+
+
+def test_query_and_list_datasets():
+    seen = []
+    answer = {"dataset": "gta6", "query": "wanted level", "found": True, "results": []}
+
+    def handler(request):
+        seen.append(request)
+        body = answer if request.method == "POST" else {"datasets": []}
+        return httpx.Response(200, json=body, request=request)
+
+    http_client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = Search1API("test-key", client=http_client)
+
+    assert client.query_dataset("gta6", "wanted level", max_results=3) == answer
+    assert client.list_datasets() == {"datasets": []}
+
+    assert seen[0].method == "POST"
+    assert str(seen[0].url) == "https://api.search1api.com/dataset"
+    assert json.loads(seen[0].content) == {
+        "dataset": "gta6",
+        "query": "wanted level",
+        "max_results": 3,
+    }
+    assert seen[1].method == "GET"
+    assert str(seen[1].url) == "https://api.search1api.com/dataset"
+    http_client.close()
+
+
 def test_authentication_errors_are_not_retried():
     calls = 0
 
@@ -708,8 +764,10 @@ def test_sdk_covers_every_public_openapi_operation():
         "extract": "extract",
         "feedback": "feedback",
         "health": "health",
+        "listDatasets": "list_datasets",
         "maps": "maps",
         "news": "news",
+        "queryDataset": "query_dataset",
         "search": "search",
         "screenshot": "screenshot",
         "sitemap": "sitemap",
