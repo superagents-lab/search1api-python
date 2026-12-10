@@ -24,6 +24,7 @@ from .errors import (
 from .types import (
     AskResponse,
     BatchResponse,
+    CrawlHighlights,
     CrawlRequest,
     CrawlResponse,
     CrawlType,
@@ -398,9 +399,20 @@ class Search1API(_ClientConfig):
         return cast(MapsResponse, self._request_json("POST", "/maps", json=payload))
 
     def crawl(
-        self, url: str, *, enable_fallback: Optional[bool] = None
+        self,
+        url: str,
+        *,
+        enable_fallback: Optional[bool] = None,
+        highlights: Optional[CrawlHighlights] = None,
     ) -> CrawlResponse:
-        payload = _compact({"url": url, "enableFallback": enable_fallback})
+        """Crawl one URL.
+
+        ``highlights={"query": ...}`` returns only the passages that answer the
+        query in ``results["highlights"]`` instead of the whole page.
+        """
+        payload = _compact(
+            {"url": url, "enableFallback": enable_fallback, "highlights": highlights}
+        )
         return cast(CrawlResponse, self._request_json("POST", "/crawl", json=payload))
 
     def crawl_batch(self, requests: List[CrawlRequest]) -> List[CrawlResponse]:
@@ -844,14 +856,25 @@ class AsyncSearch1API(_ClientConfig):
         )
 
     async def crawl(
-        self, url: str, *, enable_fallback: Optional[bool] = None
+        self,
+        url: str,
+        *,
+        enable_fallback: Optional[bool] = None,
+        highlights: Optional[CrawlHighlights] = None,
     ) -> CrawlResponse:
+        """Crawl one URL; see ``Search1API.crawl`` for ``highlights``."""
         return cast(
             CrawlResponse,
             await self._request_json(
                 "POST",
                 "/crawl",
-                json=_compact({"url": url, "enableFallback": enable_fallback}),
+                json=_compact(
+                    {
+                        "url": url,
+                        "enableFallback": enable_fallback,
+                        "highlights": highlights,
+                    }
+                ),
             ),
         )
 

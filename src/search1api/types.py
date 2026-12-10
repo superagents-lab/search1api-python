@@ -226,21 +226,41 @@ class BatchResponse(TypedDict):
     summary: BatchSummary
 
 
+class CrawlHighlightsRequired(TypedDict):
+    query: str
+
+
+class CrawlHighlights(CrawlHighlightsRequired, total=False):
+    """Return only the passages of the page that answer ``query`` (1-1000 chars).
+
+    ``include_content`` (default False) also returns the whole page in ``content``.
+    2 extra credits per page, charged only when highlights are returned.
+    """
+
+    include_content: bool
+
+
 class CrawlRequestRequired(TypedDict):
     url: str
 
 
 class CrawlRequest(CrawlRequestRequired, total=False):
     enableFallback: bool
+    highlights: CrawlHighlights
 
 
 class CrawlResultRequired(TypedDict):
     title: str
     link: str
-    content: str
 
 
 class CrawlResult(CrawlResultRequired, total=False):
+    # Left out when highlights were requested, unless include_content is True.
+    content: str
+    # With highlights: the relevant passages, verbatim, in page order.
+    highlights: List[str]
+    # Set when highlights could not be built; content then holds the full page.
+    highlights_error: str
     metadata: Dict[str, Any]
 
 

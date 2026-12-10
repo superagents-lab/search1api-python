@@ -92,6 +92,25 @@ A completed page costs 3 credits, including a confirmed empty page.
 2-6 with the same query and `location` for more places; each page is billed
 separately. Maps is not available with pay-per-request payments.
 
+## Crawl highlights
+
+Pass `highlights` to `crawl()` (or put it in each `crawl_batch()` item) to get
+only the passages of the page that answer a query, copied verbatim in page
+order, instead of the whole page. That keeps your agent's context, and its
+token bill, small:
+
+```python
+page = client.crawl(
+    "https://example.com/pricing",
+    highlights={"query": "How much does the team plan cost?"},
+)
+print(page["results"]["highlights"])
+```
+
+`content` is left out unless you set `"include_content": True`. If highlights
+can't be built, `highlights_error` is set and `content` carries the full page.
+Highlights add 2 credits per page, charged only when they are returned.
+
 ## Deepcrawl
 
 `deepcrawl` starts a task and waits for it to finish:
