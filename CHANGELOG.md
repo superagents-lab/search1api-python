@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 - 2026-12-10
+
+`crawl()` on `Search1API` and `AsyncSearch1API` takes a `highlights` keyword argument (`CrawlHighlights`: `query`, `include_content`), and `crawl_batch()` items accept the same `highlights` key. `results["highlights"]` then holds only the passages that answer the query, verbatim and in page order; `content` is left out unless `include_content` is True, and `highlights_error` is set (with the full `content`) when highlights can't be built. 2 extra credits per page, only when highlights are returned. `CrawlResult.content` is now optional. The bundled OpenAPI snapshot is re-synced with the live contract.
+
 ## 0.8.0 - 2026-12-04
 
 `screenshot()` on `Search1API` and `AsyncSearch1API` takes a `tweet` keyword argument (`TweetCardOptions`: `enabled`, `theme`, `width` 300-1000, `scale` 1-3, `background`, `show_metrics`). An X post link (`x.com` or `twitter.com` `/status/`) is drawn as a post card instead of a browser capture; `tweet` styles it, and `enabled: False` keeps the browser capture. Adds `query_dataset(dataset, query, max_results=...)` for `POST /dataset` (facts from a verified dataset with confidence, corroboration, conflicts and sources; 1 credit, free when nothing is found) and `list_datasets()` for `GET /dataset` (free). The bundled OpenAPI snapshot is re-synced with the live contract.

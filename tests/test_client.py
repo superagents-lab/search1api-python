@@ -801,3 +801,43 @@ def test_client_header_reports_package_version():
     client.sitemap("https://example.com")
 
     assert seen[0].headers["X-Search1API-Client"] == f"python/{__version__}"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_crawl_sends_highlights(asynchronous):
+    seen = []
+    body = {
+        "crawlParameters": {"url": "https://example.com/a"},
+        "results": {
+            "title": "A",
+            "link": "https://example.com/a",
+            "highlights": ["The answer is 42."],
+        },
+    }
+
+    def handler(request):
+        seen.append(request)
+        return json_response(200, body, request)
+
+    highlights = {"query": "what is the answer", "include_content": True}
+    if asynchronous:
+
+        async def run():
+            http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            client = AsyncSearch1API("test-key", client=http_client)
+            result = await client.crawl("https://example.com/a", highlights=highlights)
+            await http_client.aclose()
+            return result
+
+        result = asyncio.run(run())
+    else:
+        http_client = httpx.Client(transport=httpx.MockTransport(handler))
+        client = Search1API("test-key", client=http_client)
+        result = client.crawl("https://example.com/a", highlights=highlights)
+        http_client.close()
+
+    assert result["results"]["highlights"] == ["The answer is 42."]
+    assert json.loads(seen[0].content) == {
+        "url": "https://example.com/a",
+        "highlights": {"query": "what is the answer", "include_content": True},
+    }
