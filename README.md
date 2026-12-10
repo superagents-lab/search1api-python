@@ -203,6 +203,93 @@ When `found` is false the results are only the closest facts and the request is
 free; otherwise it costs 1 credit. `list_datasets()` lists the datasets and what
 they cover, free.
 
+## Social Media API
+
+`client.social` reads public profiles, posts, videos and comments from X,
+Instagram, Facebook, TikTok, YouTube and Reddit as structured JSON. Each
+platform is an attribute, each endpoint a method, and the request parameters
+are keyword arguments:
+
+```python
+profile = client.social.x.profile(handle="nasa")
+print(profile["data"]["profile"].get("followers_count"))
+
+posts = client.social.x.user_posts(handle="nasa")
+for post in posts["data"]["items"]:
+    print(post.get("created_at"), post.get("text"))
+
+# Next page: send pagination.next_cursor back as cursor.
+cursor = posts["pagination"]["next_cursor"]
+if cursor:
+    posts = client.social.x.user_posts(handle="nasa", cursor=cursor)
+
+transcript = client.social.youtube.video_transcript(
+    url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+)
+print(transcript["data"]["transcript"]["text"])
+```
+
+`client.social(platform, endpoint, **params)` sends the same request when the
+platform and endpoint come from data: `client.social("x", "user/posts",
+handle="nasa")`. An endpoint with a slash is a method with an underscore
+(`user/posts` is `user_posts`). `client.social.platforms` and
+`client.social.x.endpoints` list what exists, and a name that does not exist
+raises `UnknownEndpointError` with the valid names before any request is sent.
+
+Every call returns `success`, `platform`, `endpoint`, `data`, `credits_used`
+and `request_id`. `data` holds one object under its own key (`profile`,
+`post`, `video`, `channel`, `transcript`) or a list in `items`, and list
+endpoints add `pagination` (`next_cursor`, `has_more`). Fields without a value
+are left out, so read optional fields with `.get()`. The parameters of each
+endpoint are in the [Social Media API docs](https://s1.dev/docs/social/overview).
+
+A successful call costs 1 credit, or 3 for Instagram. Errors and empty lists
+are free, and each page is a separate call. Not available with pay-per-request
+payments.
+
+## E-commerce API
+
+`client.ecommerce` searches products and reads product details, prices, offers
+and reviews from Amazon, Walmart, eBay, Etsy, Flipkart, Myntra, Google
+Shopping and Wayfair, with the same call style and response as `client.social`:
+
+```python
+product = client.ecommerce.amazon.product(id="B0BSHF7WHW", country="us")
+item = product["data"]["product"]
+print(item.get("title"), item.get("price", {}).get("raw"), item.get("rating"))
+
+results = client.ecommerce.amazon.search(query="wireless earbuds", page=2)
+for item in results["data"]["items"]:
+    print(item.get("position"), item.get("title"), item.get("price", {}).get("raw"))
+
+lamps = client.ecommerce("google_shopping", "search", query="desk lamp")
+print(lamps["credits_used"])
+```
+
+Search endpoints are paged with `page`; `pagination.has_more` says whether
+another page exists. The parameters of each endpoint are in the
+[E-commerce API docs](https://s1.dev/docs/ecommerce/overview).
+
+A successful call costs 1 credit, or 2 for Google Shopping search. Errors and
+empty lists are free. Not available with pay-per-request payments.
+
+Errors of both APIs raise the usual exceptions, and `type` says what went
+wrong: `invalid_params` (`BadRequestError`), `not_found` or `unknown_endpoint`
+(`NotFoundError`) and `upstream_unavailable` (`InternalServerError`, retried
+like other `5xx` responses):
+
+```python
+from search1api import NotFoundError
+
+try:
+    client.social.instagram.profile(handle="an-account-that-does-not-exist")
+except NotFoundError as error:
+    print(error.type, error)  # not_found ...
+```
+
+With `AsyncSearch1API`, await the same calls:
+`await client.ecommerce.amazon.product(id="B0BSHF7WHW")`.
+
 ## Extract
 
 `extract` pulls structured fields out of one page. Both `prompt` and

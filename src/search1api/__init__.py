@@ -14,6 +14,7 @@ from .errors import (
     RateLimitError,
     Search1APIConfigurationError,
     Search1APIError,
+    UnknownEndpointError,
     UnprocessableEntityError,
 )
 
@@ -33,5 +34,6 @@ __all__ = [
     "Search1API",
     "Search1APIConfigurationError",
     "Search1APIError",
+    "UnknownEndpointError",
     "UnprocessableEntityError",
 ]

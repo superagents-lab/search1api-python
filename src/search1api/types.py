@@ -444,3 +444,157 @@ class DatasetInfo(DatasetInfoRequired, total=False):
 
 class DatasetListResponse(TypedDict):
     datasets: List[DatasetInfo]
+
+
+PlatformErrorType = Literal[
+    "invalid_params", "not_found", "unknown_endpoint", "upstream_unavailable"
+]
+"""``APIStatusError.type`` of a Social Media API or E-commerce API error."""
+
+
+class Pagination(TypedDict):
+    next_cursor: Optional[str]
+    """Send as ``cursor`` for the next page; None on the last page."""
+    has_more: bool
+
+
+class PlatformResponseRequired(TypedDict):
+    success: bool
+    platform: str
+    endpoint: str
+    data: Dict[str, Any]
+    """One object under a key named after what was requested (``profile``,
+    ``post``, ``video``, ``product``, ...) or a list in ``items``."""
+    credits_used: int
+    request_id: str
+
+
+class PlatformResponse(PlatformResponseRequired, total=False):
+    """Answer of ``client.social`` and ``client.ecommerce``."""
+
+    pagination: Pagination
+    """List endpoints only."""
+
+
+# Standard shapes inside ``data``. Fields without a value are left out, and a
+# platform may add fields of its own.
+
+
+class SocialAuthor(TypedDict, total=False):
+    id: str
+    handle: str
+    name: str
+    avatar: str
+    verified: bool
+
+
+class SocialProfile(TypedDict, total=False):
+    id: str
+    handle: str
+    name: str
+    bio: str
+    url: str
+    avatar: str
+    verified: bool
+    private: bool
+    followers_count: int
+    following_count: int
+    posts_count: int
+    likes_count: int
+    external_links: List[Any]
+    location: str
+    created_at: str
+
+
+class SocialMedia(TypedDict, total=False):
+    type: Literal["image", "video", "audio"]
+    url: str
+    thumbnail: str
+    width: int
+    height: int
+    duration_seconds: float
+
+
+class SocialPost(TypedDict, total=False):
+    """A post or a video. Videos carry ``title`` and ``description`` instead
+    of ``text``."""
+
+    id: str
+    url: str
+    text: str
+    title: str
+    description: str
+    created_at: str
+    author: SocialAuthor
+    like_count: int
+    comment_count: int
+    share_count: int
+    view_count: int
+    media: List[SocialMedia]
+    hashtags: List[str]
+    language: str
+
+
+class SocialComment(TypedDict, total=False):
+    id: str
+    text: str
+    created_at: str
+    author: SocialAuthor
+    like_count: int
+    reply_count: int
+
+
+class ProductPrice(TypedDict, total=False):
+    amount: float
+    currency: str
+    raw: str
+    """The price as displayed, such as ``$19.99``."""
+
+
+class ProductSeller(TypedDict, total=False):
+    name: str
+    url: str
+    rating: float
+
+
+class Product(TypedDict, total=False):
+    id: str
+    url: str
+    title: str
+    brand: str
+    price: ProductPrice
+    original_price: ProductPrice
+    rating: float
+    reviews_count: int
+    images: List[str]
+    availability: str
+    seller: ProductSeller
+    description: str
+    features: List[str]
+    specifications: Dict[str, Any]
+    variants: List[Any]
+    categories: List[Any]
+
+
+class ProductSearchItem(TypedDict, total=False):
+    position: int
+    id: str
+    url: str
+    title: str
+    price: ProductPrice
+    original_price: ProductPrice
+    rating: float
+    reviews_count: int
+    image: str
+    sponsored: bool
+    badges: List[str]
+
+
+class ProductReview(TypedDict, total=False):
+    id: str
+    title: str
+    text: str
+    rating: float
+    author: str
+    created_at: str
+    verified: bool
