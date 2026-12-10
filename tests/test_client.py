@@ -9,12 +9,18 @@ import pytest
 from search1api import (
     AsyncSearch1API,
     AuthenticationError,
+    BadRequestError,
     InternalServerError,
+    NotFoundError,
+    PaymentRequiredError,
     Search1API,
     Search1APIConfigurationError,
+    Search1APIError,
+    UnknownEndpointError,
     UnprocessableEntityError,
     __version__,
 )
+from search1api._platforms import PLATFORM_ENDPOINTS, method_name
 from search1api.types import ExtractResponseFormat
 
 
@@ -750,10 +756,27 @@ def test_sdk_covers_every_public_openapi_operation():
         Path(__file__).resolve().parents[1] / "openapi" / "search1api.openapi.json"
     )
     contract = json.loads(contract_path.read_text())
+    # /social and /ecommerce are one operation per platform endpoint; the SDK
+    # builds them from PLATFORM_ENDPOINTS, which must list exactly those paths.
+    platform_paths = {
+        path
+        for path in contract["paths"]
+        if path.startswith(("/social/", "/ecommerce/"))
+    }
+    assert platform_paths == {
+        f"/{category}/{platform}/{endpoint}"
+        for category, platforms in PLATFORM_ENDPOINTS.items()
+        for platform, endpoints in platforms.items()
+        for endpoint in endpoints
+    }
+    for path in platform_paths:
+        assert list(contract["paths"][path]) == ["get"]
+
     operation_ids = sorted(
         operation["operationId"]
-        for path in contract["paths"].values()
-        for operation in path.values()
+        for path, operations in contract["paths"].items()
+        if path not in platform_paths
+        for operation in operations.values()
     )
 
     operation_methods = {
@@ -841,3 +864,262 @@ def test_crawl_sends_highlights(asynchronous):
         "url": "https://example.com/a",
         "highlights": {"query": "what is the answer", "include_content": True},
     }
+
+
+PLATFORM_CALLS = [
+    (
+        "social",
+        "x",
+        "user/posts",
+        {"handle": "nasa", "cursor": "abc", "url": None},
+        "handle=nasa&cursor=abc",
+    ),
+    (
+        "social",
+        "youtube",
+        "video/transcript",
+        {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "language": None},
+        "url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+    ),
+    (
+        "ecommerce",
+        "amazon",
+        "search",
+        {"query": "wireless earbuds", "page": 2},
+        "query=wireless+earbuds&page=2",
+    ),
+    ("ecommerce", "amazon", "product", {"id": "B0BSHF7WHW", "country": "us"}, None),
+    ("ecommerce", "google_shopping", "search", {"query": "desk lamp"}, None),
+]
+
+
+@pytest.mark.parametrize("style", ["generic", "namespace"])
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("category,platform,endpoint,params,query", PLATFORM_CALLS)
+def test_social_and_ecommerce_send_get_with_query_params(
+    category, platform, endpoint, params, query, asynchronous, style
+):
+    seen = []
+    body = {
+        "success": True,
+        "platform": platform,
+        "endpoint": endpoint,
+        "data": {"items": [{"id": "1"}]},
+        "pagination": {"next_cursor": "next", "has_more": True},
+        "credits_used": 1,
+        "request_id": "req_1",
+    }
+
+    def handler(request):
+        seen.append(request)
+        return json_response(200, body, request)
+
+    def call(client):
+        group = getattr(client, category)
+        if style == "generic":
+            return group(platform, endpoint, **params)
+        return getattr(getattr(group, platform), method_name(endpoint))(**params)
+
+    if asynchronous:
+
+        async def run():
+            http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            client = AsyncSearch1API("test-key", client=http_client)
+            result = await call(client)
+            await http_client.aclose()
+            return result
+
+        result = asyncio.run(run())
+    else:
+        http_client = httpx.Client(transport=httpx.MockTransport(handler))
+        client = Search1API("test-key", client=http_client)
+        result = call(client)
+        http_client.close()
+
+    assert result == body
+    assert len(seen) == 1
+    assert seen[0].method == "GET"
+    assert seen[0].url.path == f"/{category}/{platform}/{endpoint}"
+    assert seen[0].headers["authorization"] == "Bearer test-key"
+    assert seen[0].content == b""
+    assert dict(seen[0].url.params) == {
+        key: str(value) for key, value in params.items() if value is not None
+    }
+    if query is not None:
+        assert seen[0].url.query.decode() == query
+
+
+def test_generic_call_accepts_the_method_form_of_an_endpoint():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return json_response(200, {"success": True}, request)
+
+    http_client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = Search1API("test-key", client=http_client)
+
+    client.social("x", "user_posts", handle="nasa")
+    client.ecommerce("walmart", "product/reviews", id="5689919121")
+
+    assert [request.url.path for request in seen] == [
+        "/social/x/user/posts",
+        "/ecommerce/walmart/product/reviews",
+    ]
+    http_client.close()
+
+
+@pytest.mark.parametrize("client_class", [Search1API, AsyncSearch1API])
+def test_namespaces_expose_exactly_the_catalog(client_class):
+    transport = httpx.MockTransport(lambda request: httpx.Response(500))
+    if client_class is Search1API:
+        client = client_class("test-key", client=httpx.Client(transport=transport))
+    else:
+        client = client_class("test-key", client=httpx.AsyncClient(transport=transport))
+    for category, platforms in PLATFORM_ENDPOINTS.items():
+        group = getattr(client, category)
+        assert group.platforms == list(platforms)
+        assert {name for name in vars(group) if not name.startswith("_")} == set(
+            platforms
+        )
+        for platform, endpoints in platforms.items():
+            namespace = getattr(group, platform)
+            assert namespace.endpoints == list(endpoints)
+            methods = {name for name in vars(namespace) if not name.startswith("_")}
+            assert methods == {method_name(endpoint) for endpoint in endpoints}
+            assert len(methods) == len(endpoints)
+            for name in methods:
+                assert callable(getattr(namespace, name))
+                assert name in dir(namespace)
+
+
+@pytest.mark.parametrize("client_class", [Search1API, AsyncSearch1API])
+def test_unknown_platform_or_endpoint_fails_before_any_request(client_class):
+    def handler(request):
+        raise AssertionError("no request expected")
+
+    transport = httpx.MockTransport(handler)
+    if client_class is Search1API:
+        client = client_class("test-key", client=httpx.Client(transport=transport))
+    else:
+        client = client_class("test-key", client=httpx.AsyncClient(transport=transport))
+
+    with pytest.raises(UnknownEndpointError) as endpoint_error:
+        client.social("x", "followers", handle="nasa")
+    message = str(endpoint_error.value)
+    assert "'followers'" in message
+    assert message.endswith(
+        "Valid endpoints: search, profile, user/posts, post, post/replies, post/thread."
+    )
+    assert isinstance(endpoint_error.value, ValueError)
+    assert isinstance(endpoint_error.value, Search1APIError)
+
+    with pytest.raises(UnknownEndpointError, match="Valid platforms: amazon, "):
+        client.ecommerce("amazno", "product", id="B0BSHF7WHW")
+    with pytest.raises(UnknownEndpointError, match="Unknown social platform 'amazon'"):
+        client.social("amazon", "product")
+
+    with pytest.raises(AttributeError, match="Valid endpoints: profile, video"):
+        client.social.tiktok.followers
+    with pytest.raises(AttributeError, match="Valid platforms: x, instagram"):
+        client.social.myspace
+    assert not hasattr(client.ecommerce.amazon, "reviews")
+
+
+@pytest.mark.parametrize(
+    "status,error_type,error_class",
+    [
+        (400, "invalid_params", BadRequestError),
+        (404, "not_found", NotFoundError),
+        (404, "unknown_endpoint", NotFoundError),
+        (502, "upstream_unavailable", InternalServerError),
+    ],
+)
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_platform_errors_expose_type_and_message(
+    status, error_type, error_class, asynchronous
+):
+    body = {
+        "success": False,
+        "error": {"type": error_type, "message": "Send handle or url."},
+        "credits_used": 0,
+    }
+
+    def handler(request):
+        return httpx.Response(
+            status, json=body, headers={"X-Request-Id": "req_2"}, request=request
+        )
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(error_class) as error:
+        if asynchronous:
+
+            async def run():
+                async with httpx.AsyncClient(transport=transport) as http_client:
+                    client = AsyncSearch1API(
+                        "test-key", client=http_client, max_retries=0
+                    )
+                    await client.social.x.profile()
+
+            asyncio.run(run())
+        else:
+            with httpx.Client(transport=transport) as http_client:
+                client = Search1API("test-key", client=http_client, max_retries=0)
+                client.social.x.profile()
+
+    assert error.value.type == error_type
+    assert str(error.value) == "Send handle or url."
+    assert error.value.status_code == status
+    assert error.value.body == body
+    assert error.value.request_id == "req_2"
+
+
+@pytest.mark.parametrize(
+    "status,label,error_class",
+    [
+        (401, "Unauthorized", AuthenticationError),
+        (402, "Payment Required", PaymentRequiredError),
+    ],
+)
+def test_gateway_errors_on_platform_endpoints_keep_their_message(
+    status, label, error_class
+):
+    body = {"error": label, "message": "Check your API key and credits.", "ok": False}
+    transport = httpx.MockTransport(
+        lambda request: json_response(status, body, request)
+    )
+    with httpx.Client(transport=transport) as http_client:
+        client = Search1API("test-key", client=http_client)
+        with pytest.raises(error_class) as error:
+            client.ecommerce.amazon.product(id="B0BSHF7WHW")
+
+    assert str(error.value) == "Check your API key and credits."
+    assert error.value.type is None
+    assert error.value.status_code == status
+
+
+def test_platform_rate_limits_are_retried():
+    calls = 0
+
+    def handler(request):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(
+                429,
+                json={
+                    "error": "Too Many Requests",
+                    "message": "Slow down",
+                    "ok": False,
+                },
+                headers={"Retry-After": "0"},
+                request=request,
+            )
+        return json_response(200, {"success": True, "credits_used": 1}, request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        client = Search1API("test-key", client=http_client, retry_delay=0)
+        result = client.social.reddit.search(query="python")
+
+    assert result["credits_used"] == 1
+    assert calls == 2

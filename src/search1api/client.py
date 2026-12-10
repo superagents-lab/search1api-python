@@ -6,11 +6,12 @@ import os
 import random
 import time
 from email.utils import parsedate_to_datetime
-from typing import Any, Dict, List, Literal, Mapping, Optional, cast
+from typing import Any, Coroutine, Dict, List, Literal, Mapping, Optional, cast
 from urllib.parse import quote
 
 import httpx
 
+from ._platforms import EndpointGroup
 from ._version import __version__
 from .errors import (
     APIConnectionError,
@@ -44,6 +45,7 @@ from .types import (
     NewsEngine,
     NewsRequest,
     NewsResponse,
+    PlatformResponse,
     ScreenshotFormat,
     ScreenshotResponse,
     ScreenshotViewport,
@@ -293,6 +295,16 @@ class Search1API(_ClientConfig):
         )
         self._client = client or httpx.Client()
         self._owns_client = client is None
+        # Social Media API: ``client.social.x.profile(handle="nasa")`` or
+        # ``client.social("x", "profile", handle="nasa")``.
+        self.social: EndpointGroup[PlatformResponse] = EndpointGroup(
+            "social", self._platform_request
+        )
+        # E-commerce API: ``client.ecommerce.amazon.product(id="B0BSHF7WHW")``
+        # or ``client.ecommerce("amazon", "product", id="B0BSHF7WHW")``.
+        self.ecommerce: EndpointGroup[PlatformResponse] = EndpointGroup(
+            "ecommerce", self._platform_request
+        )
 
     def close(self) -> None:
         if self._owns_client:
@@ -650,6 +662,16 @@ class Search1API(_ClientConfig):
             self._request_json("POST", "/feedback", json=payload, retryable=False),
         )
 
+    def _platform_request(
+        self, category: str, platform: str, endpoint: str, params: Mapping[str, Any]
+    ) -> PlatformResponse:
+        return cast(
+            PlatformResponse,
+            self._request_json(
+                "GET", f"/{category}/{platform}/{endpoint}", params=_compact(params)
+            ),
+        )
+
     def _request_json(self, method: str, path: str, **kwargs: Any) -> Any:
         response = self._request(method, path, **kwargs)
         try:
@@ -722,6 +744,13 @@ class AsyncSearch1API(_ClientConfig):
         )
         self._client = client or httpx.AsyncClient()
         self._owns_client = client is None
+        # Same namespaces as ``Search1API``; every call returns an awaitable.
+        self.social: EndpointGroup[Coroutine[Any, Any, PlatformResponse]] = (
+            EndpointGroup("social", self._platform_request)
+        )
+        self.ecommerce: EndpointGroup[Coroutine[Any, Any, PlatformResponse]] = (
+            EndpointGroup("ecommerce", self._platform_request)
+        )
 
     async def close(self) -> None:
         if self._owns_client:
@@ -1120,6 +1149,16 @@ class AsyncSearch1API(_ClientConfig):
             FeedbackResponse,
             await self._request_json(
                 "POST", "/feedback", json=payload, retryable=False
+            ),
+        )
+
+    async def _platform_request(
+        self, category: str, platform: str, endpoint: str, params: Mapping[str, Any]
+    ) -> PlatformResponse:
+        return cast(
+            PlatformResponse,
+            await self._request_json(
+                "GET", f"/{category}/{platform}/{endpoint}", params=_compact(params)
             ),
         )
 

@@ -11,6 +11,12 @@ class Search1APIConfigurationError(Search1APIError):
     pass
 
 
+class UnknownEndpointError(Search1APIError, ValueError):
+    """``client.social`` or ``client.ecommerce`` was asked for a platform or
+    endpoint that does not exist. Raised before any request is sent; the
+    message lists the valid names."""
+
+
 class APIConnectionError(Search1APIError):
     pass
 
@@ -27,11 +33,15 @@ class APIStatusError(Search1APIError):
         status_code: int,
         body: Optional[Mapping[str, Any]] = None,
         headers: Optional[Mapping[str, str]] = None,
+        type: Optional[str] = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.body = body
         self.headers = headers or {}
+        # ``error.type`` of a Social Media API or E-commerce API error, such
+        # as ``invalid_params`` or ``not_found``; None for other errors.
+        self.type = type
         self.request_id = self.headers.get("x-request-id")
 
 
@@ -87,10 +97,20 @@ def api_status_error(
     headers: Mapping[str, str],
 ) -> APIStatusError:
     body = body or {}
+    error = body.get("error")
+    error_type: Optional[str] = None
+    nested_message: Any = None
+    if isinstance(error, Mapping):
+        # /social and /ecommerce: {"success": false, "error": {"type", "message"}}
+        nested_message = error.get("message")
+        if isinstance(error.get("type"), str):
+            error_type = error["type"]
+        error = None
     message = (
-        body.get("message")
+        nested_message
+        or body.get("message")
         or body.get("detail")
-        or body.get("error")
+        or error
         or body.get("title")
         or f"Search1API request failed with status {status_code}"
     )
@@ -103,5 +123,9 @@ def api_status_error(
         429: RateLimitError,
     }.get(status_code, InternalServerError if status_code >= 500 else APIStatusError)
     return error_class(
-        str(message), status_code=status_code, body=body, headers=headers
+        str(message),
+        status_code=status_code,
+        body=body,
+        headers=headers,
+        type=error_type,
     )
