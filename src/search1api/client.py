@@ -491,15 +491,31 @@ class Search1API(_ClientConfig):
         )
 
     def trending(
-        self, search_service: str, *, max_results: Optional[int] = None
+        self,
+        search_service: str,
+        *,
+        max_results: Optional[int] = None,
+        country: Optional[str] = None,
+        woeid: Optional[int] = None,
     ) -> TrendingResponse:
+        """Trending items on ``github``, ``hackernews`` or ``x``.
+
+        For ``x``, ``country`` (two-letter code such as ``"US"``) or ``woeid``
+        (Yahoo WOEID of a country or city) picks the place; worldwide when
+        neither is given.
+        """
         return cast(
             TrendingResponse,
             self._request_json(
                 "POST",
                 "/trending",
                 json=_compact(
-                    {"search_service": search_service, "max_results": max_results}
+                    {
+                        "search_service": search_service,
+                        "max_results": max_results,
+                        "country": country,
+                        "woeid": woeid,
+                    }
                 ),
             ),
         )
@@ -974,15 +990,31 @@ class AsyncSearch1API(_ClientConfig):
         )
 
     async def trending(
-        self, search_service: str, *, max_results: Optional[int] = None
+        self,
+        search_service: str,
+        *,
+        max_results: Optional[int] = None,
+        country: Optional[str] = None,
+        woeid: Optional[int] = None,
     ) -> TrendingResponse:
+        """Trending items on ``github``, ``hackernews`` or ``x``.
+
+        For ``x``, ``country`` (two-letter code such as ``"US"``) or ``woeid``
+        (Yahoo WOEID of a country or city) picks the place; worldwide when
+        neither is given.
+        """
         return cast(
             TrendingResponse,
             await self._request_json(
                 "POST",
                 "/trending",
                 json=_compact(
-                    {"search_service": search_service, "max_results": max_results}
+                    {
+                        "search_service": search_service,
+                        "max_results": max_results,
+                        "country": country,
+                        "woeid": woeid,
+                    }
                 ),
             ),
         )

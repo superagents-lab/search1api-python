@@ -23,6 +23,7 @@ PLATFORM_ENDPOINTS: Mapping[str, Mapping[str, Tuple[str, ...]]] = {
             "post",
             "post/replies",
             "post/thread",
+            "trends",
         ),
         "instagram": ("profile", "user/posts", "post", "post/comments"),
         "facebook": ("profile", "profile/posts"),

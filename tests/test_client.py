@@ -866,6 +866,43 @@ def test_crawl_sends_highlights(asynchronous):
     }
 
 
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_trending_x_sends_country_and_woeid(asynchronous):
+    seen = []
+    body = {
+        "trendingParameters": {},
+        "results": [{"title": "Punch", "url": "https://x.com/search?q=Punch"}],
+    }
+
+    def handler(request):
+        seen.append(request)
+        return json_response(200, body, request)
+
+    if asynchronous:
+
+        async def run():
+            http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            client = AsyncSearch1API("test-key", client=http_client)
+            await client.trending("x", country="US", max_results=5)
+            await client.trending("x", woeid=2459115)
+            await http_client.aclose()
+
+        asyncio.run(run())
+    else:
+        http_client = httpx.Client(transport=httpx.MockTransport(handler))
+        client = Search1API("test-key", client=http_client)
+        client.trending("x", country="US", max_results=5)
+        client.trending("x", woeid=2459115)
+        http_client.close()
+
+    assert json.loads(seen[0].content) == {
+        "search_service": "x",
+        "max_results": 5,
+        "country": "US",
+    }
+    assert json.loads(seen[1].content) == {"search_service": "x", "woeid": 2459115}
+
+
 PLATFORM_CALLS = [
     (
         "social",
@@ -1009,7 +1046,7 @@ def test_unknown_platform_or_endpoint_fails_before_any_request(client_class):
     message = str(endpoint_error.value)
     assert "'followers'" in message
     assert message.endswith(
-        "Valid endpoints: search, profile, user/posts, post, post/replies, post/thread."
+        "Valid endpoints: search, profile, user/posts, post, post/replies, post/thread, trends."
     )
     assert isinstance(endpoint_error.value, ValueError)
     assert isinstance(endpoint_error.value, Search1APIError)
