@@ -28,6 +28,7 @@ from .types import (
     CrawlHighlights,
     CrawlRequest,
     CrawlResponse,
+    CrawlSummary,
     CrawlType,
     DatasetListResponse,
     DatasetQueryResponse,
@@ -416,14 +417,22 @@ class Search1API(_ClientConfig):
         *,
         enable_fallback: Optional[bool] = None,
         highlights: Optional[CrawlHighlights] = None,
+        summary: Optional[CrawlSummary] = None,
     ) -> CrawlResponse:
         """Crawl one URL.
 
         ``highlights={"query": ...}`` returns only the passages that answer the
         query in ``results["highlights"]`` instead of the whole page.
+        ``summary={}`` (or ``{"prompt": ...}``) returns a short summary of the
+        page in ``results["summary"]`` instead of the whole page.
         """
         payload = _compact(
-            {"url": url, "enableFallback": enable_fallback, "highlights": highlights}
+            {
+                "url": url,
+                "enableFallback": enable_fallback,
+                "highlights": highlights,
+                "summary": summary,
+            }
         )
         return cast(CrawlResponse, self._request_json("POST", "/crawl", json=payload))
 
@@ -906,8 +915,9 @@ class AsyncSearch1API(_ClientConfig):
         *,
         enable_fallback: Optional[bool] = None,
         highlights: Optional[CrawlHighlights] = None,
+        summary: Optional[CrawlSummary] = None,
     ) -> CrawlResponse:
-        """Crawl one URL; see ``Search1API.crawl`` for ``highlights``."""
+        """Crawl one URL; see ``Search1API.crawl`` for ``highlights`` and ``summary``."""
         return cast(
             CrawlResponse,
             await self._request_json(
@@ -918,6 +928,7 @@ class AsyncSearch1API(_ClientConfig):
                         "url": url,
                         "enableFallback": enable_fallback,
                         "highlights": highlights,
+                        "summary": summary,
                     }
                 ),
             ),

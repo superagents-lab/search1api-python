@@ -240,6 +240,19 @@ class CrawlHighlights(CrawlHighlightsRequired, total=False):
     include_content: bool
 
 
+class CrawlSummary(TypedDict, total=False):
+    """Return a short model-written summary of the page in ``summary``.
+
+    ``prompt`` (up to 4000 chars) says what to focus on and how the summary
+    should read; without it: an overview sentence and up to 6 key points.
+    ``include_content`` (default False) also returns the whole page in
+    ``content``. 2 extra credits per page, charged only when returned.
+    """
+
+    prompt: str
+    include_content: bool
+
+
 class CrawlRequestRequired(TypedDict):
     url: str
 
@@ -247,6 +260,7 @@ class CrawlRequestRequired(TypedDict):
 class CrawlRequest(CrawlRequestRequired, total=False):
     enableFallback: bool
     highlights: CrawlHighlights
+    summary: CrawlSummary
 
 
 class CrawlResultRequired(TypedDict):
@@ -255,12 +269,16 @@ class CrawlResultRequired(TypedDict):
 
 
 class CrawlResult(CrawlResultRequired, total=False):
-    # Left out when highlights were requested, unless include_content is True.
+    # Left out when highlights or summary were requested, unless include_content is True.
     content: str
     # With highlights: the relevant passages, verbatim, in page order.
     highlights: List[str]
     # Set when highlights could not be built; content then holds the full page.
     highlights_error: str
+    # With summary: a short summary of the page.
+    summary: str
+    # Set when the summary could not be written; content then holds the full page.
+    summary_error: str
     metadata: Dict[str, Any]
 
 
