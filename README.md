@@ -111,6 +111,25 @@ print(page["results"]["highlights"])
 can't be built, `highlights_error` is set and `content` carries the full page.
 Highlights add 2 credits per page, charged only when they are returned.
 
+## Crawl summary
+
+Pass `summary` to `crawl()` (or put it in each `crawl_batch()` item) to get a
+short summary of the page instead of the whole page. `{}` uses the default
+instructions (an overview sentence and up to 6 key points); `prompt` says what
+to focus on and how the summary should read:
+
+```python
+page = client.crawl(
+    "https://example.com/blog/launch",
+    summary={"prompt": "Three bullet points on what changed for API users."},
+)
+print(page["results"]["summary"])
+```
+
+`content` is left out unless you set `"include_content": True`. If the summary
+can't be written, `summary_error` is set and `content` carries the full page.
+A summary adds 2 credits per page, charged only when it is returned.
+
 ## Deepcrawl
 
 `deepcrawl` starts a task and waits for it to finish:

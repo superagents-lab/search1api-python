@@ -867,6 +867,46 @@ def test_crawl_sends_highlights(asynchronous):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
+def test_crawl_sends_summary(asynchronous):
+    seen = []
+    body = {
+        "crawlParameters": {"url": "https://example.com/a"},
+        "results": {
+            "title": "A",
+            "link": "https://example.com/a",
+            "summary": "Short.",
+        },
+    }
+
+    def handler(request):
+        seen.append(request)
+        return json_response(200, body, request)
+
+    summary = {"prompt": "key points", "include_content": True}
+    if asynchronous:
+
+        async def run():
+            http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            client = AsyncSearch1API("test-key", client=http_client)
+            result = await client.crawl("https://example.com/a", summary=summary)
+            await http_client.aclose()
+            return result
+
+        result = asyncio.run(run())
+    else:
+        http_client = httpx.Client(transport=httpx.MockTransport(handler))
+        client = Search1API("test-key", client=http_client)
+        result = client.crawl("https://example.com/a", summary=summary)
+        http_client.close()
+
+    assert result["results"]["summary"] == "Short."
+    assert json.loads(seen[0].content) == {
+        "url": "https://example.com/a",
+        "summary": {"prompt": "key points", "include_content": True},
+    }
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
 def test_trending_x_sends_country_and_woeid(asynchronous):
     seen = []
     body = {
