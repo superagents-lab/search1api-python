@@ -15,7 +15,7 @@ pip install search1api
 ```python
 from search1api import Search1API
 
-client = Search1API()  # reads SEARCH1API_API_KEY
+client = Search1API()  # reads SEARCH1API_KEY (or the older SEARCH1API_API_KEY)
 response = client.search(
     "latest AI agent frameworks",
     max_results=10,

@@ -240,10 +240,16 @@ class _ClientConfig:
         retry_delay: float,
         headers: Optional[Mapping[str, str]],
     ) -> None:
-        resolved_key = api_key or os.getenv("SEARCH1API_API_KEY")
+        # SEARCH1API_KEY is the name the CLI, MCP server, docs and
+        # `s1 keys create --env` use; SEARCH1API_API_KEY is kept for existing setups.
+        resolved_key = (
+            api_key
+            or os.getenv("SEARCH1API_KEY")
+            or os.getenv("SEARCH1API_API_KEY")
+        )
         if not resolved_key:
             raise Search1APIConfigurationError(
-                "Missing API key. Pass api_key or set SEARCH1API_API_KEY."
+                "Missing API key. Pass api_key or set SEARCH1API_KEY."
             )
         if max_retries < 0:
             raise Search1APIConfigurationError("max_retries cannot be negative")
