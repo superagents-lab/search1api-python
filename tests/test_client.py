@@ -29,9 +29,34 @@ def json_response(status_code, body, request):
 
 
 def test_requires_api_key(monkeypatch):
+    monkeypatch.delenv("SEARCH1API_KEY", raising=False)
     monkeypatch.delenv("SEARCH1API_API_KEY", raising=False)
     with pytest.raises(Search1APIConfigurationError):
         Search1API()
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
+        ({"SEARCH1API_KEY": "new-name"}, "new-name"),
+        ({"SEARCH1API_API_KEY": "old-name"}, "old-name"),
+        ({"SEARCH1API_KEY": "new-name", "SEARCH1API_API_KEY": "old-name"}, "new-name"),
+    ],
+)
+def test_reads_api_key_from_environment(monkeypatch, env, expected):
+    monkeypatch.delenv("SEARCH1API_KEY", raising=False)
+    monkeypatch.delenv("SEARCH1API_API_KEY", raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers["Authorization"])
+        return json_response(200, {"results": []}, request)
+
+    client = Search1API(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    client.search("q")
+    assert seen == [f"Bearer {expected}"]
 
 
 @pytest.mark.parametrize("method", ["search", "news"])
