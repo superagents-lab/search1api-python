@@ -243,9 +243,7 @@ class _ClientConfig:
         # SEARCH1API_KEY is the name the CLI, MCP server, docs and
         # `s1 keys create --env` use; SEARCH1API_API_KEY is kept for existing setups.
         resolved_key = (
-            api_key
-            or os.getenv("SEARCH1API_KEY")
-            or os.getenv("SEARCH1API_API_KEY")
+            api_key or os.getenv("SEARCH1API_KEY") or os.getenv("SEARCH1API_API_KEY")
         )
         if not resolved_key:
             raise Search1APIConfigurationError(
